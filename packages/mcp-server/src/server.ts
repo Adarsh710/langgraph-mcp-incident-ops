@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from './db/index.js';
 import { incidents } from './db/schema.js';
 import { registerInvestigationTools } from './tools/investigation.js';
+import { registerRemediationTools } from './tools/remediation.js';
 
 // 1. Initialize the MCP Server with metadata
 export const server = new McpServer({
@@ -10,8 +11,9 @@ export const server = new McpServer({
   version: '0.1.0',
 });
 
-// 2. Register investigation tools
+// 2. Register tools
 registerInvestigationTools(server);
+registerRemediationTools(server);
 
 // 3. Register a baseline healthcheck tool to verify client-server connectivity
 server.registerTool(
