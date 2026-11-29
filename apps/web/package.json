@@ -1,13 +1,13 @@
 {
-    "name": "@incident-ops/web",
-    "version": "0.1.0",
-    "private": true,
-    "type": "module",
-    "scripts": {
-        "build": "tsc",
-        "typecheck": "tsc --noEmit"
-    },
-    "dependencies": {
-        "@incident-ops/shared-schemas": "*"
-    }
+  "name": "@incident-ops/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@incident-ops/shared-schemas": "*"
+  }
 }
