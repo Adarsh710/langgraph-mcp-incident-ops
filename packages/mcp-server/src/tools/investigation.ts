@@ -46,12 +46,21 @@ function queryLogsTool(server: McpServer) {
           .where(and(...conditions))
           .orderBy(desc(serviceLogs.timestamp))
           .limit(limit);
+
+        const structuredLogs = logs.map((log) => ({
+          ...log,
+          timestamp: log.timestamp.toISOString(),
+        }));
         return {
+          structuredContent: {
+            logs: structuredLogs,
+            count: logs.length,
+          },
           content: [
             {
               type: 'text',
               text: JSON.stringify({
-                logs,
+                logs: structuredLogs,
                 count: logs.length,
               }),
             },
@@ -91,12 +100,21 @@ function getRecentDeploysTool(server: McpServer) {
           .where(eq(deployments.serviceName, serviceName))
           .orderBy(desc(deployments.deployedAt))
           .limit(limit);
+
+        const structuredDeployments = deploymentLogs.map((deploy) => ({
+          ...deploy,
+          deployedAt: deploy.deployedAt.toISOString(),
+        }));
         return {
+          structuredContent: {
+            deployments: structuredDeployments,
+            count: deploymentLogs.length,
+          },
           content: [
             {
               type: 'text',
               text: JSON.stringify({
-                deployments: deploymentLogs,
+                deployments: structuredDeployments,
                 count: deploymentLogs.length,
               }),
             },
@@ -175,6 +193,12 @@ function checkServiceHealthTool(server: McpServer) {
         }
 
         return {
+          structuredContent: {
+            serviceName,
+            status,
+            errorRate,
+            activeIncidentCount,
+          },
           content: [
             {
               type: 'text',

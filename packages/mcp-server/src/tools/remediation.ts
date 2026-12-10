@@ -35,16 +35,22 @@ function rollbackFeatureFlagTool(server: McpServer) {
             newState?: boolean;
           } | null;
           return {
+            structuredContent: {
+              success: true,
+              flagName,
+              previousState: details?.previousState ?? true,
+              newState: details?.newState ?? false,
+              auditLogId: existingLog.id,
+            },
             content: [
               {
                 type: 'text',
                 text: JSON.stringify({
                   success: true,
                   flagName,
-                  previousState: details?.previousState ?? null,
-                  newState: details?.newState ?? null,
+                  previousState: details?.previousState ?? true,
+                  newState: details?.newState ?? false,
                   auditLogId: existingLog.id,
-                  idempotencyKey: true,
                 }),
               },
             ],
@@ -110,6 +116,13 @@ function rollbackFeatureFlagTool(server: McpServer) {
         }
 
         return {
+          structuredContent: {
+            success: true,
+            flagName,
+            previousState: featureFlag.enabled,
+            newState: false,
+            auditLogId: auditRecord.id,
+          },
           content: [
             {
               type: 'text',
@@ -160,13 +173,18 @@ function createGithubIssueTool(server: McpServer) {
           .limit(1);
         if (existingLog) {
           return {
+            structuredContent: {
+              status: String(existingLog.details?.status ?? 'OPEN'),
+              issueUrl: String(existingLog.details?.issueUrl ?? ''),
+              issueId: String(existingLog.details?.issueId ?? existingLog.target),
+            },
             content: [
               {
                 type: 'text',
                 text: JSON.stringify({
-                  status: existingLog.details?.status,
-                  issueUrl: existingLog.details?.issueUrl ?? null,
-                  issueId: existingLog.details?.issueId ?? null,
+                  status: String(existingLog.details?.status ?? 'OPEN'),
+                  issueUrl: String(existingLog.details?.issueUrl ?? ''),
+                  issueId: String(existingLog.details?.issueId ?? existingLog.target),
                 }),
               },
             ],
@@ -204,6 +222,11 @@ function createGithubIssueTool(server: McpServer) {
         });
 
         return {
+          structuredContent: {
+            status: auditRecord.status,
+            issueUrl: auditRecord.issueUrl,
+            issueId: auditRecord.issueId,
+          },
           content: [
             {
               type: 'text',
