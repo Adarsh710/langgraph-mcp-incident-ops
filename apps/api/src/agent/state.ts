@@ -19,16 +19,37 @@ export const IncidentAgentState = Annotation.Root({
     reducer: (_current, update) => update,
     default: () => 'TRIAGING',
   }),
-  retrievedRunbooks: Annotation<RetrievedChunk[]>(),
-  diagnosis: Annotation<DiagnosisOutput | null>(null),
-  humanDecision: Annotation<HumanDecision | null>(null),
-  remediationResult: Annotation<Record<string, unknown> | null>(null),
-  rawMalformedOutput: Annotation<string | null>(null),
-  validationError: Annotation<string | null>(null),
+  retrievedRunbooks: Annotation<RetrievedChunk[]>({
+    reducer: (_current, update) => update,
+    default: () => [],
+  }),
+  diagnosis: Annotation<DiagnosisOutput | null>({
+    reducer: (_current, update) => update,
+    default: () => null,
+  }),
+  humanDecision: Annotation<HumanDecision | null>({
+    reducer: (_current, update) => update,
+    default: () => null,
+  }),
+  remediationResult: Annotation<Record<string, unknown> | null>({
+    reducer: (_current, update) => update,
+    default: () => null,
+  }),
+  rawMalformedOutput: Annotation<string | null>({
+    reducer: (_current, update) => update,
+    default: () => null,
+  }),
+  validationError: Annotation<string | null>({
+    reducer: (_current, update) => update,
+    default: () => null,
+  }),
   retryCount: Annotation<number>({ reducer: (_, next) => next, default: () => 0 }),
   stepCount: Annotation<number>({ reducer: (curr, add) => curr + add, default: () => 0 }),
   tokensUsed: Annotation<number>({ reducer: (curr, delta) => curr + delta, default: () => 0 }),
-  error: Annotation<string | null>(null),
+  error: Annotation<string | null>({
+    reducer: (_current, update) => update,
+    default: () => null,
+  }),
 });
 
 export type AgentState = typeof IncidentAgentState.State;

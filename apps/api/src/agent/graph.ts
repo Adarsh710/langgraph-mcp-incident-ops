@@ -1,0 +1,35 @@
+import { END, START, StateGraph } from '@langchain/langgraph';
+import { AgentState, IncidentAgentState } from './state.js';
+import { AgentDependencies, createAgentNodes } from './nodes.js';
+import { AIMessage } from '@langchain/core/messages';
+
+export function routeAfterInvestigate(state: AgentState): 'executeTools' | 'diagnose' | typeof END {
+  if (state.status === 'ABORTED_CIRCUIT_BREAKER') return END;
+
+  const lastMessage = state.messages[state.messages.length - 1];
+  const toolCalls =
+    lastMessage && AIMessage.isInstance(lastMessage) && Array.isArray(lastMessage.tool_calls)
+      ? lastMessage.tool_calls
+      : [];
+  return toolCalls.length > 0 ? 'executeTools' : 'diagnose';
+}
+
+export function buildIncidentGraph(deps: AgentDependencies) {
+  const nodes = createAgentNodes(deps);
+
+  return new StateGraph(IncidentAgentState)
+    .addNode('triage', nodes.triageNode)
+    .addNode('investigate', nodes.investigateNode)
+    .addNode('executeTools', nodes.executeToolsNode)
+    .addNode('diagnose', nodes.diagnoseNode)
+    .addEdge(START, 'triage')
+    .addEdge('triage', 'investigate')
+    .addConditionalEdges('investigate', routeAfterInvestigate, {
+      executeTools: 'executeTools',
+      diagnose: 'diagnose',
+      [END]: END,
+    })
+    .addEdge('executeTools', 'investigate')
+    .addEdge('diagnose', END)
+    .compile();
+}
