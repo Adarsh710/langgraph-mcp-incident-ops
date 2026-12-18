@@ -14,6 +14,7 @@
     "@incident-ops/shared-schemas": "*",
     "@langchain/core": "^1.5.4",
     "@langchain/google-genai": "^2.3.9",
+    "@langchain/langgraph": "^1.8.1",
     "@langchain/textsplitters": "^1.0.2",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
