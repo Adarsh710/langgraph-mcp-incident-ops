@@ -1,4 +1,8 @@
-import { DiagnosisOutputSchema } from '@incident-ops/shared-schemas';
+import {
+  DiagnosisOutputSchema,
+  HumanDecisionSchema,
+  ProposedAction,
+} from '@incident-ops/shared-schemas';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import {
   AIMessage,
@@ -16,12 +20,17 @@ import {
   extractTokenUsage,
 } from './guardrails.js';
 import { type AgentState, type AgentStateUpdate } from './state.js';
+import { interrupt } from '@langchain/langgraph';
 
 export interface AgentDependencies {
   chatModel: BaseChatModel;
   tools: StructuredToolInterface[];
   retrieveRunbooks: typeof retrieveRunbooks;
   limits?: AgentLimits;
+  executeRemediation: (
+    toolName: ProposedAction['toolName'],
+    args: Record<string, unknown>,
+  ) => Promise<Record<string, unknown>>;
 }
 
 const TRIAGE_SYSTEM_PROMPT = [
@@ -210,10 +219,58 @@ export function createAgentNodes(deps: AgentDependencies) {
     };
   }
 
+  async function approvalGateNode(state: AgentState): Promise<AgentStateUpdate> {
+    if (!state.diagnosis?.proposedAction) {
+      return { status: 'COMPLETED' };
+    }
+
+    const decision = interrupt(state.diagnosis.proposedAction, {
+      responseSchema: HumanDecisionSchema,
+    });
+
+    const parsedDecision = HumanDecisionSchema.parse(decision);
+
+    return {
+      humanDecision: parsedDecision,
+      status: parsedDecision.action === 'reject' ? 'COMPLETED' : 'EXECUTING',
+    };
+  }
+
+  async function remediateNode(state: AgentState): Promise<AgentStateUpdate> {
+    const proposedAction = state.diagnosis?.proposedAction;
+    if (!proposedAction || !state.humanDecision || state.humanDecision.action === 'reject') {
+      return { status: 'COMPLETED' };
+    }
+
+    let finalArgs: Record<string, unknown> = { ...proposedAction.args };
+    if (state.humanDecision.action === 'edit') {
+      finalArgs = { ...proposedAction.args, ...state.humanDecision.editedArgs };
+    }
+
+    if (typeof finalArgs['idempotencyKey'] !== 'string' || finalArgs['idempotencyKey'].length < 8) {
+      finalArgs['idempotencyKey'] = `${state.incidentId}:${proposedAction.toolName}`;
+    }
+    try {
+      const remediationResult = await deps.executeRemediation(proposedAction.toolName, finalArgs);
+      return {
+        remediationResult,
+        status: 'COMPLETED',
+        stepCount: 1,
+      };
+    } catch (error) {
+      return {
+        status: 'FAILED',
+        stepCount: 1,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
   return {
     triageNode,
     investigateNode,
     executeToolsNode,
     diagnoseNode,
+    approvalGateNode,
+    remediateNode,
   };
 }
