@@ -7,7 +7,7 @@ export interface AgentLimits {
 }
 
 export const DEFAULT_AGENT_LIMITS = {
-  maxSteps: 10,
+  maxSteps: 15,
   maxTokenBudget: 50_000,
   maxRetries: 2,
 } as const;

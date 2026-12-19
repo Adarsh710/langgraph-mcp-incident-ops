@@ -8,7 +8,8 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "db:push": "drizzle-kit push",
-    "rag:ingest": "tsx src/rag/ingest.ts"
+    "rag:ingest": "tsx src/rag/ingest.ts",
+    "agent:cli": "tsx src/agent/cli.ts"
   },
   "dependencies": {
     "@incident-ops/shared-schemas": "*",

@@ -51,7 +51,11 @@ describe('Agent Contracts & Circuit Breakers', () => {
       ],
       proposedAction: {
         toolName: 'rollback_feature_flag',
-        args: { flagName: 'checkout_v2_redesign', serviceName: 'checkout-service' },
+        args: {
+          flagName: 'checkout_v2_redesign',
+          serviceName: 'checkout-service',
+          reason: 'Immediate mitigation per runbook.',
+        },
         rationale: 'Matches runbook immediate mitigation step.',
         riskLevel: 'MEDIUM',
       },

@@ -1,4 +1,5 @@
 import z from 'zod';
+import { CreateGithubIssueInputSchema, RollbackFeatureFlagInputSchema } from './tools.js';
 
 export const AgentStatusSchema = z.enum([
   'TRIAGING',
@@ -19,12 +20,20 @@ export const RunbookCitationSchema = z.object({
 });
 export type RunbookCitation = z.infer<typeof RunbookCitationSchema>;
 
-export const ProposedActionSchema = z.object({
-  toolName: z.enum(['rollback_feature_flag', 'create_github_issue']),
-  args: z.record(z.string(), z.unknown()),
-  rationale: z.string().min(5),
-  riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']),
-});
+export const ProposedActionSchema = z.union([
+  z.object({
+    toolName: z.enum(['rollback_feature_flag']),
+    args: RollbackFeatureFlagInputSchema.partial({ idempotencyKey: true }),
+    rationale: z.string().min(5),
+    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  }),
+  z.object({
+    toolName: z.enum(['create_github_issue']),
+    args: CreateGithubIssueInputSchema.partial({ idempotencyKey: true }),
+    rationale: z.string().min(5),
+    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+  }),
+]);
 export type ProposedAction = z.infer<typeof ProposedActionSchema>;
 
 export const DiagnosisOutputSchema = z.object({
