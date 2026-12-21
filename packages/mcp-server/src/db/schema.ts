@@ -65,6 +65,19 @@ export const auditLogs = pgTable('audit_logs', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+// 6. Alerts Table
+export const alerts = pgTable('alerts', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  title: varchar('title', { length: 255 }).notNull(),
+  serviceName: varchar('service_name', { length: 100 }).notNull(),
+  severity: varchar('severity', { length: 10 }).notNull(), // 'P1' | 'P2' | 'P3' | 'P4'
+  description: text('description').notNull(),
+  metricDetails: jsonb('metric_details').$type<Record<string, unknown>>(),
+  timestamp: timestamp('timestamp', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  incidentId: uuid('incident_id').references(() => incidents.id, { onDelete: 'cascade' }).notNull(),
+});
+
 // TypeScript Types automatically inferred from Drizzle schemas!
 export type Incident = typeof incidents.$inferSelect;
 export type NewIncident = typeof incidents.$inferInsert;
@@ -80,3 +93,6 @@ export type NewFeatureFlag = typeof featureFlags.$inferInsert;
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
+
+export type Alert = typeof alerts.$inferSelect;
+export type NewAlert = typeof alerts.$inferInsert;

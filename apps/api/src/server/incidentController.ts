@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import z from 'zod';
-import { createIncident, getIncidentById } from '../db/incidents.js';
+import { createIncident, getAlertByIncidentId, getIncidentById } from '../db/incidents.js';
 import { AlertPayloadSchema } from '@incident-ops/shared-schemas';
 import { initSSE, sendSSE } from './sse.js';
 import { createTraceCallbacks } from '../services/incidentService.js';
@@ -33,7 +33,6 @@ export default function IncidentController(deps: AppDependencies) {
     }
     if (parsedBody.success) {
       const incident = await createIncident(parsedBody.data);
-      deps.alertStore.set(incident.id, parsedBody.data);
       res.status(201).json({ incident });
       return;
     }
@@ -46,7 +45,7 @@ export default function IncidentController(deps: AppDependencies) {
       return;
     }
     const incident = await getIncidentById(incidentId);
-    const alert = deps.alertStore.get(incidentId);
+    const alert = await getAlertByIncidentId(incidentId);
 
     if (!incident || !alert) {
       res.status(404).json({ error: 'Incident not found' });

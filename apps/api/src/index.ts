@@ -1,12 +1,10 @@
-import { AlertPayload } from '@incident-ops/shared-schemas';
 import { initAgentRuntime } from './agent/runtime.js';
 import { pool } from './db/index.js';
 import { createApp } from './server/app.js';
 
 const runtime = await initAgentRuntime();
-const alertStore = new Map<string, AlertPayload>();
 
-const app = createApp({ runtime, alertStore });
+const app = createApp({ runtime });
 
 const PORT = process.env.PORT || 3000;
 
