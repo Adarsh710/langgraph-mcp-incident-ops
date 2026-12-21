@@ -1,7 +1,12 @@
+import { AlertPayload } from '@incident-ops/shared-schemas';
+import { initAgentRuntime } from './agent/runtime.js';
 import { pool } from './db/index.js';
 import { createApp } from './server/app.js';
 
-const app = createApp();
+const runtime = await initAgentRuntime();
+const alertStore = new Map<string, AlertPayload>();
+
+const app = createApp({ runtime, alertStore });
 
 const PORT = process.env.PORT || 3000;
 
@@ -30,6 +35,8 @@ async function shutdown(signal: string) {
       server.close((err) => (err ? reject(err) : resolve()));
     });
     console.log('HTTP server closed.');
+
+    await runtime?.close();
 
     // Drain and close all idle/active database connections
     await pool.end();

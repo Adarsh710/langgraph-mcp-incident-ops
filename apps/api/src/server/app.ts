@@ -1,11 +1,10 @@
 import express, { Request, Response, NextFunction, Express } from 'express';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
-import { createIncident, getIncidentById } from '../db/incidents.js';
-import z from 'zod';
-import { AlertPayloadSchema } from '@incident-ops/shared-schemas';
+import { rateLimit } from 'express-rate-limit';
+import { IncidentRouter } from './incidentRoutes.js';
+import { AppDependencies } from '../interfaces/common.js';
 
-export function createApp(): Express {
+export function createApp(deps: AppDependencies): Express {
   const app = express();
   app.use(
     cors({
@@ -23,40 +22,11 @@ export function createApp(): Express {
     message: { error: 'Too many requests, please try again later.' },
   });
 
-  app.use('/api/incidents', apiLimiter);
-
   app.get('/health', (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });
   });
 
-  app.get('/api/incidents/:id', async (req: Request, res: Response) => {
-    const incidentId = req.params.id as string;
-    if (!z.uuid().validate(incidentId)) {
-      res.status(400).json({ error: 'Invalid incident ID' });
-      return;
-    }
-
-    const incident = await getIncidentById(incidentId);
-    if (incident) {
-      res.status(200).json({ incident });
-      return;
-    }
-
-    res.status(404).json({ error: 'Incident not found' });
-  });
-
-  app.post('/api/incidents', async (req: Request, res: Response) => {
-    const parsedBody = AlertPayloadSchema.safeParse(req.body);
-    if (parsedBody.error) {
-      res.status(400).json({ error: parsedBody.error.issues });
-      return;
-    }
-    if (parsedBody.success) {
-      const incident = await createIncident(parsedBody.data);
-      res.status(201).json({ incident });
-      return;
-    }
-  });
+  app.use('/api/incidents', apiLimiter, IncidentRouter(deps));
 
   app.use(errorHandler);
 
