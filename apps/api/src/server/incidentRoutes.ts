@@ -10,6 +10,7 @@ export function IncidentRouter(deps: AppDependencies) {
 
   router.get('/:id', incidentController.getIncident);
   router.get('/:id/stream', incidentController.getIncidentStream);
+  router.post('/:id/decision', incidentController.submitDecision);
   router.post('/', incidentController.createNewIncident);
 
   return router;

@@ -1,15 +1,14 @@
 import { Request, Response } from 'express';
 import z from 'zod';
 import { createIncident, getAlertByIncidentId, getIncidentById } from '../db/incidents.js';
-import { AlertPayloadSchema } from '@incident-ops/shared-schemas';
+import { AlertPayloadSchema, HumanDecisionSchema } from '@incident-ops/shared-schemas';
 import { initSSE, sendSSE } from './sse.js';
 import { createTraceCallbacks } from '../services/incidentService.js';
 import { AppDependencies } from '../interfaces/common.js';
+import { Command, StateSnapshot } from '@langchain/langgraph';
 
 export default function IncidentController(deps: AppDependencies) {
   async function getIncident(req: Request, res: Response) {
-    console.log('Getting incident');
-
     const incidentId = req.params.id as string;
     if (!z.uuid().validate(incidentId)) {
       res.status(400).json({ error: 'Invalid incident ID' });
@@ -61,6 +60,13 @@ export default function IncidentController(deps: AppDependencies) {
     });
 
     try {
+      const config = { configurable: { thread_id: incidentId } };
+      const existingSnapshot = await deps.runtime.graph.getState(config);
+      if ((existingSnapshot.values.messages?.length ?? 0) > 0) {
+        sendRunComplete(res, existingSnapshot, true);
+        return;
+      }
+
       const stream = await deps.runtime.graph.stream(
         { incidentId, alert, environment: 'production' },
         {
@@ -126,17 +132,8 @@ export default function IncidentController(deps: AppDependencies) {
         const snapshot = await deps.runtime.graph.getState({
           configurable: { thread_id: incidentId },
         });
-        const pendingInterrupt = snapshot.tasks.flatMap((task) => task.interrupts)[0];
-        sendSSE(res, 'run_complete', {
-          status: snapshot.values.status,
-          stepCount: snapshot.values.stepCount,
-          tokensUsed: snapshot.values.tokensUsed,
-          retrievedRunbooks: snapshot.values.retrievedRunbooks,
-          diagnosis: snapshot.values.diagnosis,
-          remediationResult: snapshot.values.remediationResult,
-          error: snapshot.values.error,
-          pendingInterrupt: pendingInterrupt?.value ?? null,
-        });
+
+        sendRunComplete(res, snapshot);
       }
     } catch (error) {
       if (abortController.signal.aborted) {
@@ -151,9 +148,74 @@ export default function IncidentController(deps: AppDependencies) {
     }
   }
 
+  async function submitDecision(req: Request, res: Response) {
+    const incidentId = req.params.id as string;
+    if (!z.uuid().validate(incidentId)) {
+      res.status(400).json({ error: 'Invalid incident ID' });
+      return;
+    }
+
+    const parsedBody = HumanDecisionSchema.safeParse(req.body);
+    if (parsedBody.error) {
+      res.status(400).json({ error: parsedBody.error.issues });
+      return;
+    }
+
+    if (parsedBody.data.action === 'edit' && !parsedBody.data.editedArgs) {
+      res.status(400).json({ error: 'editedArgs is required when action is "edit"' });
+      return;
+    }
+
+    const incident = await getIncidentById(incidentId);
+    if (!incident) {
+      res.status(404).json({ error: 'Incident not found' });
+      return;
+    }
+
+    const snapshot = await deps.runtime.graph.getState({
+      configurable: { thread_id: incidentId },
+    });
+    const pendingInterrupt = snapshot.tasks.flatMap((t) => t.interrupts)[0];
+
+    if (!pendingInterrupt) {
+      res.status(409).json({ error: 'Incident is not awaiting approval' });
+      return;
+    }
+
+    const result = await deps.runtime.graph.invoke(new Command({ resume: parsedBody.data }), {
+      configurable: { thread_id: incidentId },
+    });
+
+    res.status(200).json({
+      incidentId,
+      status: result.status,
+      humanDecision: result.humanDecision,
+      remediationResult: result.remediationResult,
+      error: result.error,
+    });
+  }
+
+  function sendRunComplete(res: Response, snapshot: StateSnapshot, includeInterrupt = false) {
+    const pendingInterrupt = snapshot.tasks.flatMap((t) => t.interrupts)[0];
+    if (includeInterrupt && pendingInterrupt) {
+      sendSSE(res, 'interrupted', { value: pendingInterrupt.value ?? null });
+    }
+    sendSSE(res, 'run_complete', {
+      status: snapshot.values.status,
+      stepCount: snapshot.values.stepCount,
+      tokensUsed: snapshot.values.tokensUsed,
+      retrievedRunbooks: snapshot.values.retrievedRunbooks,
+      diagnosis: snapshot.values.diagnosis,
+      remediationResult: snapshot.values.remediationResult,
+      error: snapshot.values.error,
+      pendingInterrupt: pendingInterrupt?.value ?? null,
+    });
+  }
+
   return {
     getIncident,
     createNewIncident,
     getIncidentStream,
+    submitDecision,
   };
 }
