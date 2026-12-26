@@ -64,12 +64,23 @@ export function DiagnosisPane({
 
   const confidencePct = diagnosis ? Math.round(diagnosis.confidence * 100) : 0;
 
+  // Outcome card styling: approve = green, reject = red, edit (or no decision yet) = amber.
+  // Guard with optional chaining so a remediationResult without a humanDecision never throws.
+  const outcomeCardClass =
+    humanDecision?.action === 'approve'
+      ? 'card-success'
+      : humanDecision?.action === 'reject'
+        ? 'card-danger-gradient'
+        : 'card-warning-gradient';
+
   return (
     <section className="pane diagnosis-pane">
       <div className="pane-header">
         <div>
           <h2 className="pane-title">Diagnosis &amp; Approval Gate</h2>
-          <p className="pane-subtitle">Structured root cause, runbook citations &amp; remediation</p>
+          <p className="pane-subtitle">
+            Structured root cause, runbook citations &amp; remediation
+          </p>
         </div>
       </div>
 
@@ -246,10 +257,22 @@ export function DiagnosisPane({
         )}
 
         {(humanDecision || remediationResult) && (
-          <div className="card card-success">
+          <div className={`card ${outcomeCardClass}`}>
             <div className="card-header-row">
               <h3 className="card-title">Post-Mortem &amp; Remediation Outcome</h3>
-              {status && <span className="badge badge-success">{status}</span>}
+              {status && (
+                <span
+                  className={`badge ${
+                    status === 'COMPLETED'
+                      ? 'badge-success'
+                      : status === 'FAILED' || status === 'ABORTED_CIRCUIT_BREAKER'
+                        ? 'badge-danger'
+                        : 'badge-warning'
+                  }`}
+                >
+                  {status}
+                </span>
+              )}
             </div>
             {humanDecision && (
               <div className="section-block">
@@ -258,6 +281,14 @@ export function DiagnosisPane({
                   Action: <strong className="mono">{humanDecision.action}</strong>
                   {humanDecision.reason ? ` — ${humanDecision.reason}` : ''}
                 </p>
+                {humanDecision.action === 'edit' && humanDecision.editedArgs && (
+                  <div className="section-block">
+                    <h4 className="section-label">Edited Parameters</h4>
+                    <pre className="code-block">
+                      {JSON.stringify(humanDecision.editedArgs, null, 2)}
+                    </pre>
+                  </div>
+                )}
               </div>
             )}
             {remediationResult && (
